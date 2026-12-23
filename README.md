@@ -1,5 +1,11 @@
 # Paywall
 
+**Live demo:** [paywall-awwp.onrender.com](https://paywall-awwp.onrender.com).
+One click gives you a throwaway reader account. Subscribe and a mock payment turns
+premium access on, with no real money. Renewals don't run in the demo. It's on a free
+plan, so the first visit after 15 idle minutes takes about a minute to wake it.
+[How it's deployed](#deploy-a-free-live-demo).
+
 The subscription service for the Newsroom platform: readers pick a plan, pay, and
 get premium access; other services ask it who has access. Built with Django and
 Django REST Framework, with Celery for background jobs and Gunicorn behind Nginx.
