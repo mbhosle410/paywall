@@ -7,5 +7,5 @@ COPY . .
 RUN mkdir -p staticfiles && chown app staticfiles
 USER app
 EXPOSE 8000
-ENTRYPOINT ["/app/docker/entrypoint.sh"]
+ENTRYPOINT ["sh", "/app/docker/entrypoint.sh"]
 CMD ["web"]
