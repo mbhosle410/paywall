@@ -1,0 +1,72 @@
+# The Paywall on its own, with the same Keycloak realm as the Newsroom API.
+# Expects the newsroom-api repo next to this one (for the realm file).
+name: paywall
+
+x-app: &app
+  image: paywall:local
+  build: .
+  environment: &env
+    DJANGO_DEBUG: "true"
+    DJANGO_SECRET_KEY: dev-only-change-me
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,nginx,web
+    DATABASE_URL: postgres://paywall:paywall@db:5432/paywall
+    REDIS_URL: redis://redis:6379/0
+    OIDC_ISSUER: http://localhost:8080/realms/newsroom
+    OIDC_INTERNAL_BASE: http://keycloak:8080/realms/newsroom
+    PAYMENT_WEBHOOK_SECRET: whsec_dev_only
+    MOCK_PROVIDER_AUTO_CONFIRM: "true" # the mock provider "pays" a couple of seconds after checkout
+    MOCK_PROVIDER_WEBHOOK_URL: http://nginx/webhooks/payments
+    WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: paywall, POSTGRES_PASSWORD: paywall, POSTGRES_DB: paywall }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U paywall"], interval: 5s, retries: 10 }
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports: ["8080:8080"]
+    volumes: ["../newsroom-api/keycloak:/opt/keycloak/data/import:ro"]
+
+  web:
+    <<: *app
+    command: ["web"]
+    volumes: [static:/app/staticfiles]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/proxy.conf:/etc/nginx/proxy.conf:ro
+      - static:/app/staticfiles:ro
+    ports: ["8000:80"] # http://localhost:8000
+    depends_on: { web: { condition: service_healthy } }
+
+volumes:
+  static:

@@ -1,0 +1,9 @@
+Django>=6.0,<6.2
+djangorestframework>=3.16
+psycopg[binary]>=3.2
+dj-database-url>=2.2
+celery[redis]>=5.4
+gunicorn>=23
+mozilla-django-oidc>=4.0
+PyJWT[crypto]>=2.9
+requests>=2.32

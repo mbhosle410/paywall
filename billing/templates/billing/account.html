@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Your subscription</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
+    .plan { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; }
+    button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #222; background: #222; color: #fff; cursor: pointer; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <p class="muted">Signed in as {{ user.first_name|default:user.email }} ·
+    <form action="{% url 'oidc_logout' %}" method="post" style="display:inline">{% csrf_token %}<button>Sign out</button></form>
+  </p>
+  <h1>Your subscription</h1>
+
+  {% if subscription and subscription.status != "cancelled" %}
+    <p>Plan: <strong>{{ subscription.plan.name }}</strong>, status <strong>{{ subscription.status }}</strong>
+      {% if subscription.current_period_end %}, paid until {{ subscription.current_period_end|date:"j M Y" }}{% endif %}.
+    </p>
+    {% if subscription.status == "pending" %}<p class="muted">Waiting for the payment to be confirmed. Refresh in a few seconds.</p>{% endif %}
+    {% if subscription.cancel_at_period_end %}
+      <p>Cancelled: you keep access until the end of the period.</p>
+    {% else %}
+      <form action="{% url 'cancel' %}" method="post">{% csrf_token %}<button>Cancel subscription</button></form>
+    {% endif %}
+  {% else %}
+    {% for plan in plans %}
+      <div class="plan">
+        <div><strong>{{ plan.name }}</strong><br><span class="muted">₹{% widthratio plan.price_paise 100 1 %} per {{ plan.interval }}</span></div>
+        <form action="{% url 'subscribe' %}" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="plan" value="{{ plan.code }}">
+          <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+          <button>Subscribe</button>
+        </form>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <p class="muted">Premium articles: {{ entitlement.premium|yesno:"yes,no" }}</p>
+</body>
+</html>
