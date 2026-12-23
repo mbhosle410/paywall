@@ -14,4 +14,6 @@ urlpatterns = [
     path("webhooks/payments", views.payment_webhook),
     path("health", views.health),
     path("health/live", views.live),
+    path("demo/", views.demo_start, name="demo"),
+    path("demo/logout", views.demo_logout, name="demo_logout"),
 ]

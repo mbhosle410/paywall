@@ -3,7 +3,7 @@
 import multiprocessing
 import os
 
-bind = "0.0.0.0:8000"
+bind = f"0.0.0.0:{os.environ.get('PORT', '8000')}"  # hosts such as Render set PORT
 
 # Sync workers: one request per process at a time. The usual starting point is
 # 2 x CPUs + 1; measure with k6 and adjust. Set WEB_CONCURRENCY to override.

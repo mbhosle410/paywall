@@ -21,6 +21,15 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-only-insecure-key" if DEBUG else None
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:8000").split(",")
 
+# Render gives each service a public hostname; trust it without listing it by hand.
+if render_host := os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(render_host)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{render_host}")
+
+# Demo mode for a free hosted demo: a one-click demo sign-in instead of Keycloak,
+# and the mock provider confirms payments in-process (see the README).
+DEMO_MODE = env("DEMO_MODE", "false") == "true"
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -35,6 +44,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves /static/ when there is no Nginx in front (the hosted demo).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -85,7 +96,8 @@ OIDC_INTERNAL_BASE = env("OIDC_INTERNAL_BASE", OIDC_ISSUER)
 OIDC_AUDIENCE = env("OIDC_AUDIENCE", "paywall")
 
 # Browser sign-in for the account pages (mozilla-django-oidc, code flow with PKCE).
-AUTHENTICATION_BACKENDS = ["billing.auth.KeycloakOIDCBackend"]
+# ModelBackend signs in demo readers and superusers for the admin.
+AUTHENTICATION_BACKENDS = ["billing.auth.KeycloakOIDCBackend", "django.contrib.auth.backends.ModelBackend"]
 OIDC_RP_CLIENT_ID = env("OIDC_RP_CLIENT_ID", "paywall-web")
 OIDC_RP_CLIENT_SECRET = env("OIDC_RP_CLIENT_SECRET", "paywall-dev-secret")
 OIDC_RP_SIGN_ALGO = "RS256"
@@ -95,7 +107,7 @@ OIDC_OP_AUTHORIZATION_ENDPOINT = f"{OIDC_ISSUER}/protocol/openid-connect/auth"  
 OIDC_OP_TOKEN_ENDPOINT = f"{OIDC_INTERNAL_BASE}/protocol/openid-connect/token"
 OIDC_OP_USER_ENDPOINT = f"{OIDC_INTERNAL_BASE}/protocol/openid-connect/userinfo"
 OIDC_OP_JWKS_ENDPOINT = f"{OIDC_INTERNAL_BASE}/protocol/openid-connect/certs"
-LOGIN_URL = "/oidc/authenticate/"
+LOGIN_URL = "/demo/" if DEMO_MODE else "/oidc/authenticate/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
@@ -116,6 +128,9 @@ PAYMENT_WEBHOOK_TOLERANCE = timedelta(minutes=5)  # reject older signed webhooks
 # In local runs the mock provider "pays" by itself and sends the webhook here.
 MOCK_PROVIDER_AUTO_CONFIRM = env("MOCK_PROVIDER_AUTO_CONFIRM", "false") == "true"
 MOCK_PROVIDER_WEBHOOK_URL = env("MOCK_PROVIDER_WEBHOOK_URL", "http://web:8000/webhooks/payments")
+# Hand the signed webhook straight to the handler instead of POSTing it, for a
+# single-process demo with no Celery worker. The signature is still checked.
+MOCK_PROVIDER_INPROCESS = env("MOCK_PROVIDER_INPROCESS", "false") == "true"
 PAST_DUE_GRACE = timedelta(days=3)
 
 # ---------- Celery: background jobs through Redis ----------

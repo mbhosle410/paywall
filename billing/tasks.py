@@ -50,6 +50,11 @@ def expire_subscriptions() -> int:
 def deliver_mock_webhook(provider_payment_id: str, succeeded: bool) -> None:
     """Plays the payment provider: 'pays', then calls our webhook, signed."""
     body, signature = provider.build_webhook(provider_payment_id, succeeded)
+    if settings.MOCK_PROVIDER_INPROCESS:
+        result = services.handle_webhook(body, signature)
+        if result.status >= 400:
+            raise RuntimeError(f"webhook refused: {result.body}")
+        return
     response = requests.post(
         settings.MOCK_PROVIDER_WEBHOOK_URL,
         data=body,

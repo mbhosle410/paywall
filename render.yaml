@@ -1,0 +1,29 @@
+# Render Blueprint for a free live demo: one web service built from the Dockerfile.
+#   Postgres: Neon's free plan (Render's free Postgres is deleted after 30 days).
+#   Keycloak: not hosted. DEMO_MODE gives a one-click demo reader instead.
+#   Celery:   no worker on the free plan. Tasks run in the web process, and the
+#             mock provider hands its signed webhook straight to the handler.
+services:
+  - type: web
+    name: paywall
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health/live
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Neon connection string, e.g. postgresql://...neon.tech/paywall?sslmode=require
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: DEMO_MODE
+        value: "true"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      - key: MOCK_PROVIDER_AUTO_CONFIRM
+        value: "true"
+      - key: MOCK_PROVIDER_INPROCESS
+        value: "true"
+      - key: WEB_CONCURRENCY
+        value: "2" # the free instance has 512 MB; the default counts the host's CPUs

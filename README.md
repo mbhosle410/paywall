@@ -98,6 +98,31 @@ event, a failed first payment, money arriving for a cancelled checkout), renewal
 (once per period however often the job runs, extending from the old end date, the
 grace period, cancel at period end).
 
+## Deploy a free live demo
+
+A demo runs at no cost on Render's free plan with Neon's free Postgres. The free plan
+has no background workers and Keycloak isn't hosted, so `DEMO_MODE` changes three
+things, all set in `render.yaml`:
+
+- **Sign-in:** `/demo/` makes a throwaway reader account in one click, in place of
+  the Keycloak sign-in. Keycloak tokens still work on the API if you point it at a
+  realm.
+- **Background jobs:** `CELERY_TASK_ALWAYS_EAGER=true` runs the receipt task in the
+  web process. The receipt shows in Render's logs.
+- **Payments:** with `MOCK_PROVIDER_INPROCESS=true` the mock provider hands its
+  signed webhook straight to the same handler, which still checks the signature.
+
+Renewals and expiry run on Celery Beat, so the demo doesn't run them.
+
+1. In Neon, add a database named `paywall` and copy its connection string
+   (`postgresql://...neon.tech/paywall?sslmode=require`).
+2. In Render, choose **New > Blueprint**, pick this repository and paste the
+   connection string as `DATABASE_URL`. Render generates the two secrets.
+
+On start the image runs the migrations, adds the plans and serves on Render's port,
+with WhiteNoise serving the static files. The free service sleeps after 15 minutes
+without traffic, and the next visit takes about a minute to wake it.
+
 ## Schema
 
 ```

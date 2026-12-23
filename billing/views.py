@@ -1,8 +1,10 @@
 import uuid
 
+from django.conf import settings
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import connection
-from django.http import HttpRequest, JsonResponse
+from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -113,6 +115,7 @@ def account(request):
             # A fresh key per page view: a double-clicked Subscribe button sends the
             # same key twice, and the second click changes nothing.
             "idempotency_key": uuid.uuid4(),
+            "demo_mode": settings.DEMO_MODE,
         },
     )
 
@@ -129,3 +132,27 @@ def subscribe(request):
 def cancel_subscription(request):
     services.cancel(request.user.username)
     return redirect("account")
+
+
+# ---------- demo sign-in (DEMO_MODE only) ----------
+
+
+def demo_start(request):
+    """One click makes a throwaway reader account and signs it in. No Keycloak needed."""
+    if not settings.DEMO_MODE:
+        raise Http404
+    if request.method == "POST":
+        user = get_user_model().objects.create_user(username=f"demo-{uuid.uuid4().hex[:12]}", first_name="Demo reader")
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return redirect("account")
+    return render(request, "billing/demo.html")
+
+
+@require_POST
+def demo_logout(request):
+    if not settings.DEMO_MODE:
+        raise Http404
+    logout(request)
+    return redirect("demo")

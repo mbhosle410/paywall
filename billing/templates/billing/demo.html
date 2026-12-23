@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Paywall demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
+    button { padding: .6rem 1.2rem; border-radius: 6px; border: 1px solid #222; background: #222; color: #fff; cursor: pointer; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Paywall demo</h1>
+  <p>The subscription service for a news site, built with Django, Django REST Framework and Celery.</p>
+  <p>Press the button to get a throwaway reader account, then subscribe to a plan. The mock payment
+    provider confirms the payment with a signed webhook, and the subscription turns active.</p>
+  <form method="post">{% csrf_token %}<button>Try it as a demo reader</button></form>
+  <p class="muted">No real money moves. In the full setup, readers sign in through Keycloak (OpenID Connect)
+    and background jobs run on a Celery worker; this free demo runs them in the web process.</p>
+  <p class="muted">API: <a href="/api/plans">/api/plans</a> · health: <a href="/health">/health</a></p>
+</body>
+</html>
