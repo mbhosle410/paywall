@@ -25,7 +25,7 @@ What it shows:
   gzip and rate limits.
 - **One sign-in across two apps:** the same Keycloak realm as the Newsroom API. A
   reader's token works on both APIs, the account pages sign in through the browser,
-  and the Newsroom API checks entitlements with its own service token.
+  and another service can check a reader's entitlement with a service token.
 
 ## Architecture
 
@@ -67,7 +67,7 @@ curl -s -X POST localhost:8000/api/checkout -H "Authorization: Bearer $TOKEN" \
   -H "Idempotency-Key: $(uuidgen)" -H 'content-type: application/json' -d '{"plan": "monthly"}'
 curl -s localhost:8000/api/subscription -H "Authorization: Bearer $TOKEN"
 
-# What the Newsroom API does: get a service token, then ask about a reader.
+# What another service would do: get a service token, then ask about a reader.
 SERVICE_TOKEN=$(curl -s -X POST localhost:8080/realms/newsroom/protocol/openid-connect/token \
   -d grant_type=client_credentials -d client_id=newsroom-service \
   -d client_secret=newsroom-service-dev-secret | jq -r .access_token)
